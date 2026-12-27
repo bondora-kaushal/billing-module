@@ -115,6 +115,40 @@ body {
   background: white;
 }
 
+.password-input-wrapper {
+  position: relative;
+}
+
+.password-input-wrapper input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-light);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.password-visibility-toggle:hover {
+  color: var(--primary);
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .error-message {
   background: #fef2f2;
   color: var(--danger);
@@ -888,6 +922,21 @@ body {
   font-size: 15px;
   color: var(--primary);
   margin-left: 12px;
+}
+
+.cart-item-unit-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-light);
+  font-size: 10px;
+}
+
+.cart-item-unit-price .customer-input {
+  width: 120px;
+  padding: 5px 8px;
+  font-size: 12px;
 }
 
 .cart-item-footer {
