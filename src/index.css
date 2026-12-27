@@ -890,6 +890,21 @@ body {
   margin-left: 12px;
 }
 
+.cart-item-unit-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-light);
+  font-size: 10px;
+}
+
+.cart-item-unit-price .customer-input {
+  width: 120px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
 .cart-item-footer {
   display: flex;
   justify-content: space-between;

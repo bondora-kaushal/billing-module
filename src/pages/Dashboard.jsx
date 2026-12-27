@@ -28,6 +28,7 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
   const [cart, setCart] = useState([])
   const [paymentMethod, setPaymentMethod] = useState('')
   const [customerName, setCustomerName] = useState('')
+  const [customerMobile, setCustomerMobile] = useState('')
   const [printerStatus, setPrinterStatus] = useState('online')
   const [paymentSuccess, setPaymentSuccess] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -259,6 +260,7 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
       
       setCart([...cart, {
         ...product,
+        price: String(product.price),
         quantity: qty,
         id: product._id, // For compatibility with existing cart logic
       }])
@@ -299,7 +301,24 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
     ))
   }
 
-  const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+  const updateCartItemPrice = (id, price) => {
+    const characters = price.replace(/[^0-9.]/g, '')
+    const decimalIndex = characters.indexOf('.')
+    const sanitizedPrice = decimalIndex === -1
+      ? characters
+      : `${characters.slice(0, decimalIndex) || '0'}.${characters.slice(decimalIndex + 1).replace(/\./g, '')}`
+
+    setCart(cart.map(item =>
+      item.id === id ? { ...item, price: sanitizedPrice } : item
+    ))
+  }
+
+  const getItemPrice = (item) => Number(item.price)
+  const hasValidPrices = cart.every(item =>
+    /^\d+(?:\.\d+)?$/.test(item.price) && Number.isFinite(getItemPrice(item))
+  )
+
+  const cartTotal = cart.reduce((sum, item) => sum + (getItemPrice(item) * item.quantity), 0)
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
   const tax = cartTotal * 0.0
   const discountAmount = customerDiscountType && customerDiscountValue
@@ -338,6 +357,7 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
     if (cart.length === 0) return
     if (!paymentMethod) return
     if (customerDiscountType && !customerDiscountValue) return
+    if (!hasValidPrices) return
 
     setPrinterStatus('printing')
     setApiError('')
@@ -348,9 +368,11 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
         products: cart.map(item => ({
           productCode: item.productCode || item.sku || 'N/A',
           quantity: item.quantity,
+          price: getItemPrice(item),
         })),
         paymentMethod: paymentMethod,
         customerName: customerName || 'Walk-in Customer',
+        customerMobile: customerMobile.trim(),
         purchasedByName: user ? `${user.firstName} ${user.lastName}` : 'Admin Cashier',
         notes: '',
         ...(customerDiscountType && customerDiscountValue && {
@@ -406,6 +428,7 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
       setTimeout(() => {
         setCart([])
         setCustomerName('')
+        setCustomerMobile('')
         setPaymentMethod('')
         setCustomerDiscountType('')
         setCustomerDiscountValue('')
@@ -674,11 +697,20 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
                     <div className="cart-item-header">
                       <div className="cart-item-name">{item.name}</div>
                       <div className="cart-item-price">
-                        Rs. {(item.price * item.quantity).toFixed(2)}
+                        Rs. {(getItemPrice(item) * item.quantity).toFixed(2)}
                       </div>
                     </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-light)', marginBottom: '6px' }}>
-                      Rs. {item.price.toFixed(2)} each
+                    <div className="cart-item-unit-price">
+                      <label htmlFor={`cart-price-${item.id}`}>Unit price (Rs.)</label>
+                      <input
+                        id={`cart-price-${item.id}`}
+                        className="customer-input"
+                        type="text"
+                        inputMode="decimal"
+                        value={item.price}
+                        disabled={paymentSuccess}
+                        onChange={(e) => updateCartItemPrice(item.id, e.target.value)}
+                      />
                     </div>
                     <div className="cart-item-footer">
                       <div className="cart-item-actions">
@@ -734,7 +766,22 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
                     className="customer-input"
                     placeholder="Enter customer name..."
                     value={customerName}
+                    disabled={paymentSuccess}
                     onChange={(e) => setCustomerName(e.target.value)}
+                  />
+                </div>
+                <div className="customer-section">
+                  <label htmlFor="customer-mobile">Customer Mobile Number (Optional)</label>
+                  <input
+                    id="customer-mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={11}
+                    className="customer-input"
+                    placeholder="Enter customer mobile number..."
+                    value={customerMobile}
+                    disabled={paymentSuccess}
+                    onChange={(e) => setCustomerMobile(e.target.value.replace(/[^0-9]/g, '').slice(0, 11))}
                   />
                 </div>
 
@@ -826,6 +873,8 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
                     <br />
                     <div>Date: {currentDateTime.date}</div>
                     <div>Area: Nikosera, Bhaktapur</div>
+                    {customerName && <div>Customer: {customerName}</div>}
+                    {customerMobile && <div>Mobile: {customerMobile}</div>}
                     <hr />
                     <div className="bill-heading">
                       <span>Item</span>
@@ -838,8 +887,8 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
                       <div key={item.id} className="bill-row">
                         <span>{item.name}</span>
                         <span>{item.quantity}</span>
-                        <span>{item.price.toFixed(0)}</span>
-                        <span>{(item.price * item.quantity).toFixed(0)}</span>
+                        <span>{getItemPrice(item).toFixed(2)}</span>
+                        <span>{(getItemPrice(item) * item.quantity).toFixed(2)}</span>
                       </div>
                     ))}
                     <hr />
@@ -900,7 +949,7 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
                   <button
                     onClick={handleCheckout}
                     className="btn-checkout"
-                    disabled={cart.length === 0 || !paymentMethod}
+                    disabled={cart.length === 0 || !paymentMethod || !hasValidPrices}
                   >
                     <Printer size={20} />
                     {paymentMethod ? 'Proceed to Payment' : 'Select Payment Method'}
@@ -941,6 +990,8 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
           <div>Date: {currentDateTime.date}</div>
           <div>Area: Nikosera, Bhaktapur</div>
           <div>Receipt No: {purchaseResult?.receiptNo}</div>
+          {customerName && <div>Customer: {customerName}</div>}
+          {customerMobile && <div>Mobile: {customerMobile}</div>}
         </div>
 
         <hr style={{ border: "none", borderTop: "1px dashed #000", margin: "3px 0" }} />
@@ -959,9 +1010,9 @@ const Dashboard = forwardRef(function Dashboard({ user, onLogout }, ref) {
               <tr key={item.id}>
                 <td align="left" style={{ wordBreak: "break-word", padding: "1px 0" }}>{item.name}</td>
                 <td align="center" style={{ padding: "1px 0" }}>{item.quantity}</td>
-                <td align="right" style={{ padding: "1px 0" }}>{item.price.toFixed(0)}</td>
+                <td align="right" style={{ padding: "1px 0" }}>{getItemPrice(item).toFixed(2)}</td>
                 <td align="right" style={{ padding: "1px 0" }}>
-                  {(item.price * item.quantity).toFixed(0)}
+                  {(getItemPrice(item) * item.quantity).toFixed(2)}
                 </td>
               </tr>
             ))}
